@@ -122,3 +122,11 @@ jobs:
 
       - name: Run Playwright E2E tests
         run: playwright test -c e2e/playwright.config.ts
+
+      - name: Upload Playwright failure context
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-context
+          path: /tmp/rwp-playwright-results
+          if-no-files-found: ignore

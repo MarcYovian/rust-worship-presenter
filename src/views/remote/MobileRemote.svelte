@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import ConnectionPill from "../../components/ConnectionPill.svelte";
   import LockBanner from "../../components/LockBanner.svelte";
   import SlideRenderer from "../../components/SlideRenderer.svelte";
@@ -122,7 +122,11 @@
         pinDigits = ["", "", "", ""];
         revokedMessage = reason || "PIN sesi diperbarui oleh operator. Silakan masukkan PIN baru.";
         authError = null;
-        setTimeout(() => pinInputEls[0]?.focus(), 20);
+        void tick().then(() => {
+          if (pinDigits.every((d) => d === "")) {
+            pinInputEls[0]?.focus();
+          }
+        });
       },
     });
     wsClient.connect();
@@ -150,7 +154,10 @@
     authError = null;
 
     if (digitsOnly.length === 0) {
-      pinDigits[index] = "";
+      const next: [string, string, string, string] = [...pinDigits];
+      next[index] = "";
+      pinDigits = next;
+      input.value = "";
       return;
     }
 
@@ -167,7 +174,9 @@
       return;
     }
 
-    pinDigits[index] = digitsOnly;
+    const next: [string, string, string, string] = [...pinDigits];
+    next[index] = digitsOnly;
+    pinDigits = next;
     input.value = digitsOnly;
     if (index < 3) {
       pinInputEls[index + 1]?.focus();
@@ -216,13 +225,18 @@
 
       if (response.ok) {
         const data = (await response.json()) as { token: string };
+        pinDigits = ["", "", "", ""];
         sessionToken = data.token;
         saveToken(data.token);
         connectRemoteWs(data.token);
       } else if (response.status === 401) {
         authError = "PIN salah. Periksa 4 digit PIN di layar Operator.";
         pinDigits = ["", "", "", ""];
-        pinInputEls[0]?.focus();
+        void tick().then(() => {
+          if (pinDigits.every((d) => d === "")) {
+            pinInputEls[0]?.focus();
+          }
+        });
       } else if (response.status === 429) {
         authError = "Terlalu banyak percobaan gagal. Tunggu 60 detik sebelum mencoba lagi.";
       } else {

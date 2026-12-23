@@ -121,7 +121,7 @@ test.describe("Offline Songs, Indonesian Bible (TB), & Announcement Flow", () =>
         collector.assertClean();
       }
     } finally {
-      await Promise.all([
+      await Promise.allSettled([
         remoteCtx.close(),
         projectorCtx.close(),
         obsCtx.close(),

@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { enterPinAndSubmit, loginRemote, startRwpServer } from "./helpers/rwpServer";
+import {
+  enterPinAndSubmit,
+  loginRemote,
+  startRwpServer,
+  submitPinAndWaitForAuthResponse,
+} from "./helpers/rwpServer";
 
 test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
   test("blocks unauthenticated access, rejects wrong PIN (401), and triggers 429 after 5 failed attempts", async ({
@@ -26,11 +31,7 @@ test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
 
       // 2. First 4 wrong attempts -> HTTP 401 ("PIN salah")
       for (let attempt = 1; attempt <= 4; attempt++) {
-        const authRespPromise = remotePage.waitForResponse((r) =>
-          r.url().includes("/api/remote/auth")
-        );
-        await enterPinAndSubmit(remotePage, wrongPin);
-        const resp = await authRespPromise;
+        const resp = await submitPinAndWaitForAuthResponse(remotePage, wrongPin);
         expect(resp.status(), `Attempt ${attempt} should return 401`).toBe(401);
         await expect(remotePage.getByTestId("remote-auth-error")).toContainText(/PIN salah/i);
       }
@@ -38,11 +39,7 @@ test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
       // 3. 5th failed attempt -> either 401 on 5th + 429 on 6th OR 429 directly on 5th (per rate-limit window semantics)
       let hit429 = false;
       for (let attempt = 5; attempt <= 6; attempt++) {
-        const authRespPromise = remotePage.waitForResponse((r) =>
-          r.url().includes("/api/remote/auth")
-        );
-        await enterPinAndSubmit(remotePage, wrongPin);
-        const resp = await authRespPromise;
+        const resp = await submitPinAndWaitForAuthResponse(remotePage, wrongPin);
         if (resp.status() === 429) {
           hit429 = true;
           await expect(remotePage.getByTestId("remote-auth-error")).toContainText(
@@ -57,7 +54,7 @@ test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
       // 4. Verify projector remained untouched throughout failed auth attempts
       await expect(projectorPage.getByTestId("slide-text")).toHaveText(initialSlide);
     } finally {
-      await Promise.all([remoteCtx.close(), projectorCtx.close()]);
+      await Promise.allSettled([remoteCtx.close(), projectorCtx.close()]);
       await server.stop();
     }
   });
@@ -103,11 +100,8 @@ test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
 
       // If newPin differs from oldPin (almost always; 9999/10000), oldPin MUST be rejected with 401
       if (newPin !== oldPin) {
-        const oldAuthResp = remotePage.waitForResponse((r) =>
-          r.url().includes("/api/remote/auth")
-        );
-        await enterPinAndSubmit(remotePage, oldPin);
-        expect((await oldAuthResp).status()).toBe(401);
+        const oldAuthResp = await submitPinAndWaitForAuthResponse(remotePage, oldPin);
+        expect(oldAuthResp.status()).toBe(401);
         await expect(remotePage.getByTestId("remote-auth-error")).toBeVisible();
       }
 
@@ -128,7 +122,7 @@ test.describe("Remote Security, Rate Limiting & Session Revocation", () => {
         []
       );
     } finally {
-      await Promise.all([remoteCtx.close(), projectorCtx.close()]);
+      await Promise.allSettled([remoteCtx.close(), projectorCtx.close()]);
       await server.stop();
     }
   });

@@ -178,7 +178,7 @@ test.describe("Multi-Surface Sync & Surface Compliance", () => {
         collector.assertClean();
       }
     } finally {
-      await Promise.all([
+      await Promise.allSettled([
         remoteCtx.close(),
         projectorCtx.close(),
         obsCtx.close(),

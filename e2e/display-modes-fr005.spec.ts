@@ -188,7 +188,7 @@ test.describe("FR-005 Display Mode Rules: BlackScreen / Logo Lock vs ClearText A
         collector.assertClean();
       }
     } finally {
-      await Promise.all([
+      await Promise.allSettled([
         remoteCtx.close(),
         projectorCtx.close(),
         obsCtx.close(),

@@ -90,7 +90,7 @@ test.describe("T037 / SC-001 & SC-002 Automated Soak, Latency & Workflow Verific
         collector.assertClean();
       }
     } finally {
-      await Promise.all([
+      await Promise.allSettled([
         remoteCtx.close(),
         projectorCtx.close(),
         obsCtx.close(),
@@ -294,7 +294,7 @@ test.describe("T037 / SC-001 & SC-002 Automated Soak, Latency & Workflow Verific
         collector.assertClean();
       }
     } finally {
-      await Promise.all([
+      await Promise.allSettled([
         remoteCtx.close(),
         projectorCtx.close(),
         obsCtx.close(),

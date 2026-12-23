@@ -4,7 +4,7 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as readline from "node:readline";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 
@@ -277,12 +277,29 @@ export function attachErrorCollector(page: Page, surfaceName: string): ErrorColl
   };
 }
 
-export async function enterPinAndSubmit(page: Page, pin: string): Promise<void> {
+export async function fillPinDigits(page: Page, pin: string): Promise<void> {
   expect(pin).toMatch(/^\d{4}$/);
   for (let i = 0; i < 4; i++) {
-    await page.getByTestId(`pin-digit-${i}`).fill(pin[i]);
+    const input = page.getByTestId(`pin-digit-${i}`);
+    await expect(input).toBeVisible();
+    await input.fill(pin[i]);
+    await expect(input).toHaveValue(pin[i]);
   }
+  await expect(page.getByTestId("pin-submit")).toBeEnabled();
+}
+
+export async function enterPinAndSubmit(page: Page, pin: string): Promise<void> {
+  await fillPinDigits(page, pin);
   await page.getByTestId("pin-submit").click();
+}
+
+export async function submitPinAndWaitForAuthResponse(page: Page, pin: string): Promise<Response> {
+  await fillPinDigits(page, pin);
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/remote/auth")),
+    page.getByTestId("pin-submit").click(),
+  ]);
+  return response;
 }
 
 export async function loginRemote(page: Page, baseUrl: string, pin: string): Promise<void> {
