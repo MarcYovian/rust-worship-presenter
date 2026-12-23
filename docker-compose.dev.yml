@@ -1,0 +1,29 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: rust-worship-presenter-dev:ubuntu24
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /workspace
+    init: true
+    shm_size: "1gb"
+    ports:
+      - "38450:38450"
+      - "1420:1420"
+    environment:
+      CARGO_TARGET_DIR: /workspace/src-tauri/target
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      NODE_PATH: /usr/lib/node_modules
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+      HOME: /home/ubuntu
+    volumes:
+      - .:/workspace
+      - cargo_registry:/usr/local/cargo/registry
+      - cargo_git:/usr/local/cargo/git
+      - tauri_target:/workspace/src-tauri/target
+
+volumes:
+  cargo_registry:
+  cargo_git:
+  tauri_target:

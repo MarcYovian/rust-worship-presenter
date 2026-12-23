@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "projector",
+  "description": "Minimal read-only capabilities for the Projector display window",
+  "windows": [
+    "projector"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

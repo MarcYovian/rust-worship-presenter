@@ -1,0 +1,31 @@
+# Node / Frontend
+node_modules/
+dist/
+dist-bundles/
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Playwright E2E
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+playwright-report/
+test-results/
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Environment & secrets
+.env
+.env.*
+
+# OS & transient files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+release-assets/

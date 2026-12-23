@@ -1,0 +1,245 @@
+name: Build & Release (Windows + Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.1.0; defaults to v<version> from tauri.conf.json)"
+        required: false
+        type: string
+
+jobs:
+  ci-gate:
+    name: Frontend & Rust CI Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check frontend
+        run: npx tsc --noEmit
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Build frontend bundle
+        run: npm run build
+
+      - name: Install Linux Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libxdo-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsqlite3-dev \
+            libssl-dev
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Check Rust formatting
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Run Rust clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run Rust test suite
+        working-directory: src-tauri
+        run: cargo test
+
+  build-tauri:
+    name: Build Tauri (${{ matrix.platform }})
+    needs: ci-gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: "--bundles deb,appimage"
+            artifact_name: installers-linux
+          - platform: windows-latest
+            args: "--bundles nsis,msi"
+            artifact_name: installers-windows
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libxdo-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libsqlite3-dev \
+            libssl-dev \
+            desktop-file-utils \
+            fakeroot \
+            squashfs-tools
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri installers
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npm run tauri build -- ${{ matrix.args }}
+
+      - name: Upload Linux installer artifacts
+        if: matrix.platform == 'ubuntu-22.04'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+
+      - name: Upload Windows installer artifacts
+        if: matrix.platform == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-tauri
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: downloaded-artifacts
+
+      - name: Prepare release assets & SHA256SUMS
+        id: prep
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+
+          while IFS= read -r -d '' file; do
+            base="$(basename "$file")"
+            clean="${base// /-}"
+            cp -v "$file" "release-assets/$clean"
+          done < <(find downloaded-artifacts -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.exe' -o -name '*.msi' \) -print0)
+
+          ls -lh release-assets/
+          (cd release-assets && sha256sum *.deb *.AppImage *.exe *.msi > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG:-}" ]]; then
+            TAG="${INPUT_TAG}"
+          else
+            VERSION="$(node -e 'console.log(require("./src-tauri/tauri.conf.json").version)')"
+            TAG="v${VERSION}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+
+      - name: Generate release notes & publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.prep.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          cat > /tmp/release-notes.md <<EOF
+          # Rust Worship Presenter ${TAG}
+
+          Lightweight desktop worship presentation application built with **Rust + Tauri v2 + Svelte 5 + Axum WebSocket**, designed for single-PC operation alongside **OBS Studio**.
+
+          ## Highlights
+          - **Dual-Layout Synchronized Output (< 50 ms):** Fullscreen multi-monitor Projector view + transparent OBS Lower-Third Browser Source (\`/obs\`) with automatic long-text fitting.
+          - **Zero-Install Mobile Web Remote (\`/remote\`):** QR code + 4-digit CSPRNG PIN over local Wi-Fi (5-fail/60s rate limit per IP, instant session revocation on PIN regeneration).
+          - **Read-Only Stage Display (\`/stage\`):** Active lyrics, \`NEXT:\` preview, and live local clock.
+          - **100% Offline-First SQLite FTS5 (< 100 ms):** Instant Indonesian song & Bible (TB) search, multi-section song editor, drag-and-drop service schedule, and offline TXT/JSON importers.
+          - **Live-Safe Controls:** Locked Black Screen / Logo modes, Clear Text auto-return to Live, global hotkeys, and Low-GPU Preview toggle for smooth OBS encoding.
+
+          ## Installation
+
+          ### Windows 10/11
+          - Download \`*-setup.exe\` (NSIS installer) or \`*.msi\` and run the installer.
+          - When prompted by Windows Defender Firewall, allow access on **Private networks** only for LAN Mobile Remote & Stage Display (port \`38450\`).
+
+          ### Ubuntu / Linux
+          - **Debian/Ubuntu package:** \`sudo apt install ./Rust-Worship-Presenter_*_amd64.deb\`
+          - **Portable AppImage:** \`chmod +x Rust-Worship-Presenter_*_amd64.AppImage && ./Rust-Worship-Presenter_*_amd64.AppImage\`
+          - **X11 vs. Wayland:** For full global hotkeys (while OBS has focus) and automatic multi-monitor projector placement, use an **Ubuntu on Xorg (X11)** session. On Wayland, the app runs safely with a session warning; move the projector window manually or control slides via Mobile Remote.
+          - **LAN Firewall (UFW):** \`sudo ufw allow from 192.168.0.0/16 to any port 38450 proto tcp\`
+
+          ### OBS Studio Browser Source
+          - Add **Browser Source** pointing to \`http://localhost:38450/obs\` (recommended \`1920x1080\`, \`30 FPS\`, transparent background built-in).
+
+          ## Checksums (\`SHA256SUMS.txt\`)
+          \`\`\`text
+          $(cat release-assets/SHA256SUMS.txt)
+          \`\`\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" \
+              --title "Rust Worship Presenter ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              --draft=false
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Rust Worship Presenter ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              --draft=false
+          fi

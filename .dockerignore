@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+playwright-report
+test-results
+*.db
+*.db-shm
+*.db-wal
+.DS_Store

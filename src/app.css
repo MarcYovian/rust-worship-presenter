@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  /* Surface & Border (Broadcast-Grade Low-Glare Dark Mode) */
+  --color-bg-base: #0b0e14;
+  --color-bg-surface: #121722;
+  --color-bg-elevated: #1a2130;
+  --color-bg-hover: #242e42;
+  --color-border-subtle: #263043;
+  --color-border-strong: #3b4963;
+
+  /* Typography */
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+
+  /* Broadcast Status */
+  --color-state-live: #10b981;
+  --color-state-accent: #3b82f6;
+  --color-state-clear: #f59e0b;
+  --color-state-black: #ef4444;
+  --color-state-logo: #8b5cf6;
+  --color-state-offline: #dc2626;
+
+  /* Section Accent Bars (FreeShow-style thin bottom bars) */
+  --color-sec-verse: #60a5fa;
+  --color-sec-prechorus: #22d3ee;
+  --color-sec-chorus: #34d399;
+  --color-sec-bridge: #c084fc;
+  --color-sec-ending: #fb7185;
+  --color-sec-bible: #fbbf24;
+
+  /* Font Families */
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  /* Radius & Motion */
+  --radius-panel: 0.75rem;
+  --radius-card: 0.5rem;
+  --radius-pill: 9999px;
+  --ease-broadcast: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* OBS Browser Source (/obs): 100% transparent canvas */
+html.obs-transparent,
+html.obs-transparent body,
+html.obs-transparent #app {
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden !important;
+}
+
+/* Broadcast readability helpers for OBS lower-third without hard box */
+.obs-text-outline {
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.95);
+}
+
+.obs-bottom-gradient {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.65), transparent);
+}
+
+/* Checkerboard pattern for OBS transparent preview in Operator */
+.obs-checkerboard {
+  background-color: #161b26;
+  background-image:
+    linear-gradient(45deg, #21293a 25%, transparent 25%),
+    linear-gradient(-45deg, #21293a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #21293a 75%),
+    linear-gradient(-45deg, transparent 75%, #21293a 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.transition-broadcast {
+  transition-timing-function: var(--ease-broadcast);
+}
+
+/* Subtle dark scrollbars for operator control UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #263043;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3b4963;
+}
