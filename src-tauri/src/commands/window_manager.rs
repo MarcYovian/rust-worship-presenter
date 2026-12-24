@@ -4,6 +4,14 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, Webv
 
 pub const PROJECTOR_WINDOW_LABEL: &str = "projector";
 
+/// Resolves the Tauri app URL for the projector window.
+/// Must point to `"index.html"` rather than `"projector"` so production Tauri v2
+/// bundles serve the SPA entry instead of failing with 404; `src/lib/router.ts`
+/// routes the view using the `"projector"` window label.
+pub fn projector_webview_url() -> WebviewUrl {
+    WebviewUrl::App("index.html".into())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
@@ -138,17 +146,13 @@ pub fn open_projector_window(app: &AppHandle, monitor_index: Option<usize>) -> A
         return Ok(());
     }
 
-    let window = WebviewWindowBuilder::new(
-        app,
-        PROJECTOR_WINDOW_LABEL,
-        WebviewUrl::App("projector".into()),
-    )
-    .title("Worship Projector")
-    .decorations(false)
-    .resizable(true)
-    .visible(false)
-    .build()
-    .map_err(|e| AppError::Window(format!("Failed to create projector window: {}", e)))?;
+    let window = WebviewWindowBuilder::new(app, PROJECTOR_WINDOW_LABEL, projector_webview_url())
+        .title("Worship Projector")
+        .decorations(false)
+        .resizable(true)
+        .visible(false)
+        .build()
+        .map_err(|e| AppError::Window(format!("Failed to create projector window: {}", e)))?;
 
     if let Some(mon) = target_monitor {
         let pos = *mon.position();
@@ -168,4 +172,21 @@ pub fn close_projector_window(app: &AppHandle) -> AppResult<()> {
             .map_err(|e| AppError::Window(format!("Failed to close projector window: {}", e)))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn projector_webview_url_targets_spa_index_html() {
+        match projector_webview_url() {
+            WebviewUrl::App(path) => {
+                assert_eq!(path, PathBuf::from("index.html"));
+                assert_ne!(path, PathBuf::from("projector"));
+            }
+            other => panic!("Expected WebviewUrl::App(\"index.html\"), got {other:?}"),
+        }
+    }
 }
