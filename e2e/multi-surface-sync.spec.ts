@@ -70,6 +70,50 @@ test.describe("Multi-Surface Sync & Surface Compliance", () => {
         "connected"
       );
 
+      // Verify WebKitGTK/dark-mode <select> styling regression guard
+      const remoteSelectAudit = await remotePage.evaluate(() => {
+        const el = document.querySelector('[data-testid="remote-item-select"]') as HTMLSelectElement | null;
+        if (!el) return null;
+        const s = getComputedStyle(el);
+        return {
+          colorScheme: getComputedStyle(document.documentElement).colorScheme,
+          appearance: s.appearance,
+          backgroundColor: s.backgroundColor,
+          color: s.color,
+        };
+      });
+      expect(remoteSelectAudit).not.toBeNull();
+      expect(remoteSelectAudit?.colorScheme).toContain("dark");
+      expect(remoteSelectAudit?.appearance).toBe("none");
+      expect(remoteSelectAudit?.backgroundColor).toBe("rgb(26, 33, 48)");
+      expect(remoteSelectAudit?.color).toBe("rgb(248, 250, 252)");
+
+      // Open Themes tab in Operator bottom drawer so theme/OBS <select> elements mount
+      await operatorPage.getByRole("button", { name: "Themes (Proyektor & OBS)" }).click();
+      await expect(operatorPage.locator("select").first()).toBeVisible();
+
+      const operatorSelectAudit = await operatorPage.evaluate(() => {
+        const selects = Array.from(document.querySelectorAll("select"));
+        return {
+          colorScheme: getComputedStyle(document.documentElement).colorScheme,
+          styles: selects.map((el) => {
+            const s = getComputedStyle(el);
+            return {
+              appearance: s.appearance,
+              backgroundColor: s.backgroundColor,
+              color: s.color,
+            };
+          }),
+        };
+      });
+      expect(operatorSelectAudit.colorScheme).toContain("dark");
+      expect(operatorSelectAudit.styles.length).toBeGreaterThan(0);
+      for (const st of operatorSelectAudit.styles) {
+        expect(st.appearance).toBe("none");
+        expect(st.backgroundColor).toBe("rgb(26, 33, 48)");
+        expect(st.color).toBe("rgb(248, 250, 252)");
+      }
+
       // Assert /obs strict transparency and zero control UI / connection pills / scrollbars
       const obsAudit = await obsPage.evaluate(() => {
         const htmlStyle = getComputedStyle(document.documentElement);

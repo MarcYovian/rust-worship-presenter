@@ -1,6 +1,6 @@
 [package]
 name = "rust-worship-presenter"
-version = "0.1.1"
+version = "0.1.2"
 description = "EasyWorship-style desktop worship presentation app in Rust with OBS overlay and Mobile Remote"
 edition = "2021"
 default-run = "rust-worship-presenter"
