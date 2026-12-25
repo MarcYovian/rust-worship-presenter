@@ -218,6 +218,12 @@ Setiap pagi kulihat rahmat-Mu
 
 ## CI/CD Lintas Platform (GitHub Actions)
 
-Workflow `.github/workflows/release.yml` menjalankan:
-1. **CI Gate (`ci-gate`):** `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, dan `cargo test` pada Ubuntu.
-2. **Build & Release (`build-tauri`):** Berjalan pada push tag `v*` atau `workflow_dispatch` untuk membangun installer Windows (`.exe`/`.msi`) dan Linux (`.deb`/`.AppImage`) sebagai draft release.
+Strategi branch yang digunakan:
+- **`main`:** Branch utama untuk *development* dan integrasi fitur.
+- **`production`:** Branch khusus rilis produksi. Merge atau push ke `production` akan memicu build installer dan publikasi GitHub Release otomatis.
+
+Workflow yang aktif:
+1. **CI (`.github/workflows/ci.yml`):** Berjalan pada setiap `push` dan `pull_request` ke `main` maupun `production`, mencakup:
+   - `Frontend & Rust Checks`: `npm ci`, `npx tsc --noEmit`, `npm test`, `npm run build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, dan `cargo test`.
+   - `Playwright E2E Suite`: build release `rwp_server` dan menjalankan suite Playwright E2E di Ubuntu 24.04.
+2. **Build & Release (`.github/workflows/release.yml`):** Berjalan pada `push` ke `production`, push tag `v*`, atau `workflow_dispatch` untuk menjalankan `ci-gate`, membangun installer Windows (`.exe`/`.msi`) dan Linux (`.deb`/`.AppImage`), lalu mempublikasikan GitHub Release.
