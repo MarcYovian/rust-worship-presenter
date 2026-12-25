@@ -411,7 +411,7 @@ pub fn normalize_book_token(raw: &str) -> String {
     let mut chars = trimmed.chars().peekable();
     // Normalize attached leading book numbers such as "1kor" -> "1 kor", "2tim" -> "2 tim"
     if let Some(&first) = chars.peek() {
-        if matches!(first, '1' | '2' | '3') {
+        if matches!(first, '1'..='3') {
             normalized.push(first);
             chars.next();
             if let Some(&next) = chars.peek() {
